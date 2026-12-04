@@ -74,7 +74,7 @@ Session Hero/
 
 1. **Clonare il repository:**
    ```bash
-   git clone https://github.com/ceci-grazio/Session-Hero.git
+   git clone [https://github.com/ceci-grazio/Session-Hero.git](https://github.com/ceci-grazio/Session-Hero.git)
    cd "Session-Hero"
    ```
 
@@ -100,10 +100,10 @@ Session Hero/
 4. **Configurare le variabili d'ambiente:**
    Creare un file `.env` nella cartella principale (`Session Hero/`) con le seguenti chiavi:
    ```env
-
    GOOGLE_CLIENT_ID=il_tuo_google_client_id
    GOOGLE_CLIENT_SECRET=il_tuo_google_client_secret
    ```
+   > **Come ottenere le credenziali OAuth 2.0:** accedere a [Google Cloud Console](https://console.cloud.google.com/), creare un progetto, andare su *API e servizi → Credenziali → Crea credenziali → ID client OAuth* (tipo **Applicazione web**) e inserire tra gli **URI di reindirizzamento autorizzati** l'indirizzo `http://127.0.0.1:5000/auth/google/callback`.
 
 5. **Avviare il server Flask:**
    ```bash
