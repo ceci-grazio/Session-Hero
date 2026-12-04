@@ -100,7 +100,7 @@ Session Hero/
 4. **Configurare le variabili d'ambiente:**
    Creare un file `.env` nella cartella principale (`Session Hero/`) con le seguenti chiavi:
    ```env
-   SECRET_KEY=una_chiave_segreta_casuale
+
    GOOGLE_CLIENT_ID=il_tuo_google_client_id
    GOOGLE_CLIENT_SECRET=il_tuo_google_client_secret
    ```
