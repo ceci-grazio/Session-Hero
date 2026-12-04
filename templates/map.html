@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Session Hero | Mappa Sedi Unimore</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin="" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="map-page">
+
+    <header class="topbar">
+        <div class="topbar-brand">
+            <span class="badge-unimore-sm">UNIMORE</span>
+            <h1>Session Hero</h1>
+            <nav class="main-nav">
+                <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+                <a href="{{ url_for('exam_map') }}" class="nav-link active">Mappa Sedi</a>
+                <a href="{{ url_for('profile') }}" class="nav-link">Profilo &amp; Riepilogo</a>
+            </nav>
+        </div>
+        <div class="topbar-actions">
+            <span class="user-email">{{ user.email }}</span>
+            <a href="{{ url_for('logout') }}" class="btn-outline btn-sm">Esci</a>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="panel map-intro">
+            <div class="panel-header">
+                <div>
+                    <h2>Mappa delle Sedi d'Esame Unimore</h2>
+                    <p class="panel-subtitle">Visualizza i dipartimenti DIEF e FIM a Modena collegati ai tuoi appelli.</p>
+                </div>
+                <button type="button" id="resetMapBtn" class="btn-outline btn-sm">Centra su Modena</button>
+            </div>
+        </section>
+
+        <div class="map-layout">
+            <section class="panel map-wrapper">
+                <div id="unimoreMap" class="leaflet-box" data-api-url="{{ url_for('api_exams_map') }}"></div>
+            </section>
+
+            <aside class="panel locations-sidebar">
+                <h3>Sedi e Appelli Collegati</h3>
+                <p class="panel-subtitle">Clicca su "Mostra" per centrare la mappa o apri le indicazioni stradali.</p>
+
+                <div class="location-cards" id="locationCardsList">
+                    <!-- Popolato dinamicamente da main.js dai dati reali di /api/exams-map -->
+                    <p class="empty-state">Caricamento sedi e appelli...</p>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Session Hero | Profilo e Riepilogo</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="profile-page">
+
+    <!-- Barra di navigazione superiore -->
+    <header class="topbar">
+        <div class="topbar-brand">
+            <span class="badge-unimore-sm">UNIMORE</span>
+            <h1>Session Hero</h1>
+            <nav class="main-nav">
+                <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+                <a href="{{ url_for('exam_map') }}" class="nav-link">Mappa Sedi</a>
+                <a href="{{ url_for('profile') }}" class="nav-link active">Profilo &amp; Riepilogo</a>
+            </nav>
+        </div>
+        <div class="topbar-actions">
+            <span class="user-email">{{ user.email }}</span>
+            <a href="{{ url_for('logout') }}" class="btn-outline btn-sm">Esci</a>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Messaggi flash temporanei -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-container">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            <span>{{ message }}</span>
+                            <button type="button" class="close-alert">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="profile-grid">
+            <!-- Scheda anagrafica istituzionale -->
+            <section class="panel profile-card">
+                <div class="profile-avatar">🎓</div>
+                <span class="badge-unimore-sm">Studente Unimore</span>
+                <h2>{{ user.email }}</h2>
+                <p class="panel-subtitle">Matricola: <strong>{{ user.email.split('@')[0] }}</strong></p>
+
+                <hr class="divider">
+
+                <div class="profile-stats">
+                    <div class="stat-row">
+                        <span>Appelli pianificati</span>
+                        <strong>{{ selected_exams|length }}</strong>
+                    </div>
+                    <div class="stat-row">
+                        <span>CFU totali in sessione</span>
+                        <strong>{{ total_cfu }} CFU</strong>
+                    </div>
+                    <div class="stat-row">
+                        <span>Pagine complessive</span>
+                        <strong>{{ studied_pages }} / {{ total_pages }}</strong>
+                    </div>
+                    <div class="stat-row">
+                        <span>Impegni personali</span>
+                        <strong>{{ commitments_count }}</strong>
+                    </div>
+                </div>
+
+                <hr class="divider">
+
+                <!-- Azione di reset della sessione -->
+                <form action="{{ url_for('reset_session') }}" method="POST"
+                      onsubmit="return confirm('Vuoi davvero deselezionare tutti gli appelli e azzerare le pagine studiate?');">
+                    <button type="submit" class="btn-outline btn-full btn-danger-outline">
+                        🔄 Azzera Selezione Appelli
+                    </button>
+                </form>
+            </section>
+
+            <!-- Colonna destra: avanzamento globale e dettaglio appelli scelti -->
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Riepilogo Avanzamento Studio</h2>
+                        <p class="panel-subtitle">Percentuale complessiva di preparazione sugli appelli selezionati.</p>
+                    </div>
+                </div>
+
+                {% set global_pct = ((studied_pages / total_pages) * 100) | round | int if total_pages > 0 else 0 %}
+                <div class="global-progress-box">
+                    <div class="progress-info">
+                        <span>Completamento totale sessione</span>
+                        <strong>{{ global_pct }}% ({{ studied_pages }}/{{ total_pages }} pag.)</strong>
+                    </div>
+                    <div class="progress-bar-bg progress-lg">
+                        <div class="progress-bar-fill" style="width: {{ global_pct }}%;"></div>
+                    </div>
+                </div>
+
+                <h3 class="section-subtitle">Dettaglio Appelli Selezionati</h3>
+                {% if selected_exams %}
+                    <div class="summary-list">
+                        {% for exam in selected_exams %}
+                            {% set pct = ((exam.studied_pages / exam.total_pages) * 100) | round | int %}
+                            <div class="summary-item">
+                                <div>
+                                    <strong>{{ exam.subject }}</strong>
+                                    <small>{{ exam.exam_date.strftime('%d/%m/%Y • %H:%M') }} • {{ exam.cfu }} CFU • {{ exam.location }}</small>
+                                </div>
+                                <div class="summary-right">
+                                    <span class="pct-pill">{{ pct }}%</span>
+                                    <small>{{ exam.studied_pages }}/{{ exam.total_pages }} pag.</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="empty-state">Non hai ancora selezionato nessun appello. Torna alla Dashboard per iniziare!</p>
+                {% endif %}
+            </section>
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

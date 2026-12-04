@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Session Hero | Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+</head>
+<body class="dashboard-page">
+
+    <!-- Barra di navigazione superiore tra le viste dell'app -->
+    <header class="topbar">
+        <div class="topbar-brand">
+            <span class="badge-unimore-sm">UNIMORE</span>
+            <h1>Session Hero</h1>
+            <nav class="main-nav">
+                <a href="{{ url_for('dashboard') }}" class="nav-link active">Dashboard</a>
+                <a href="{{ url_for('exam_map') }}" class="nav-link">Mappa Sedi</a>
+                <a href="{{ url_for('profile') }}" class="nav-link">Profilo &amp; Riepilogo</a>
+            </nav>
+        </div>
+        <div class="topbar-actions">
+            <span class="user-email">{{ user.email }}</span>
+            <a href="{{ url_for('logout') }}" class="btn-outline btn-sm">Esci</a>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Messaggi flash temporanei -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-container">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            <span>{{ message }}</span>
+                            <button type="button" class="close-alert">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Banner automatico per conflitti (< 48h o doppi appelli della stessa materia) -->
+        {% if analysis.conflicts %}
+            <section class="conflict-banner {% if analysis.is_initial_overview %}conflict-warning{% endif %}">
+                <h3>
+                    {% if analysis.is_initial_overview %}
+                        💡 Nota sulla sessione (appelli ravvicinati nel calendario ufficiale)
+                    {% else %}
+                        ⚠️ Attenzione: Conflitti rilevati tra gli appelli selezionati
+                    {% endif %}
+                </h3>
+                <ul>
+                    {% for conflict in analysis.conflicts %}
+                        <li>{{ conflict.message }}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
+
+        <!-- Banner Notifiche & Scadenze Iscrizione Esse3 (2 giorni prima della scadenza DB) -->
+        <section class="panel deadline-panel" id="deadlinePanel">
+            <div class="panel-header deadline-header">
+                <div>
+                    <h3>📝 Scadenze Iscrizione Appelli (Esse3)</h3>
+                    <p class="panel-subtitle">Promemoria automatico <strong>2 giorni prima</strong> della scadenza personalizzata di ogni appello selezionato.</p>
+                </div>
+                <div class="deadline-controls">
+                    <button type="button" id="enableNotificationsBtn" class="btn-outline btn-sm">
+                        🔔 Attiva Notifiche Browser
+                    </button>
+                </div>
+            </div>
+            <div id="registrationDeadlinesList" class="deadlines-list">
+                <p class="empty-state">Verifica delle scadenze in corso...</p>
+            </div>
+        </section>
+
+        <!-- Indicatori sintetici (KPI) calcolati da planner.py -->
+        {% set total_rem = analysis.study_plan | sum(attribute='remaining_pages') %}
+        {% set total_pace = analysis.study_plan | sum(attribute='pages_per_day') | round(1) %}
+        <section class="kpi-grid">
+            <div class="kpi-card">
+                <span class="kpi-label">Appelli Selezionati</span>
+                <strong class="kpi-value">{{ analysis.selected_count }}</strong>
+                <small>su {{ exams|length }} disponibili</small>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Pagine Rimanenti</span>
+                <strong class="kpi-value">{{ total_rem }}</strong>
+                <small>negli appelli selezionati</small>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Ritmo Consigliato</span>
+                <strong class="kpi-value">{{ total_pace }} <small>pag/giorno</small></strong>
+                <small>somma obiettivi giornalieri</small>
+            </div>
+        </section>
+
+        <!-- Calendario Unificato (Tutti gli appelli + Scadenze iscrizione + Impegni personali) -->
+        <section class="panel calendar-panel">
+            <div class="panel-header calendar-header">
+                <div>
+                    <h2>Calendario Unificato</h2>
+                    <p class="panel-subtitle">Tono chiaro = appello disponibile • Tono acceso = appello selezionato • Rosso fuoco = conflitto (&lt;48h o doppio appello).</p>
+                </div>
+                <div class="calendar-controls">
+                    <div class="calendar-legend">
+                        <span class="legend-item"><i class="dot-exam-unselected"></i> Disponibile</span>
+                        <span class="legend-item"><i class="dot-exam"></i> Selezionato</span>
+                        <span class="legend-item"><i class="dot-exam-conflict"></i> Conflitto</span>
+                        <span class="legend-item"><i class="dot-deadline"></i> Scadenza Esse3</span>
+                        <span class="legend-item"><i class="dot-personal"></i> Impegno</span>
+                    </div>
+                    <div class="month-nav">
+                        <button type="button" id="prevMonth" class="btn-outline btn-sm" title="Mese precedente">◀</button>
+                        <strong id="currentMonthLabel" class="month-label">Mese Anno</strong>
+                        <button type="button" id="nextMonth" class="btn-outline btn-sm" title="Mese successivo">▶</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="calendar-layout">
+                <div class="calendar-grid-wrapper">
+                    <div class="calendar-weekdays">
+                        <span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span>
+                    </div>
+                    <div class="calendar-days" id="calendarDays"></div>
+                </div>
+
+                <div class="day-details-box" id="dayDetailsBox">
+                    <h4 id="selectedDayTitle">Seleziona un giorno</h4>
+                    <div id="selectedDayEvents" class="day-events-list">
+                        <p class="empty-state">Clicca su una data del calendario per vedere appelli, scadenze e impegni.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dati reali passati da Flask/Jinja2 a JavaScript -->
+            <script id="calendarEventsData" type="application/json">
+                {
+                    "exams": [
+                        {% for exam in exams %}
+                        {% set s_class = analysis.subject_classes.get(exam.subject, 'subject-0') %}
+                        {% set is_conf = (not analysis.is_initial_overview) and (exam.id in analysis.conflicting_exam_ids) %}
+                        {
+                            "id": {{ exam.id }},
+                            "title": {{ exam.subject | tojson }},
+                            "date": "{{ exam.exam_date.strftime('%Y-%m-%d') }}",
+                            "time": "{{ exam.exam_date.strftime('%H:%M') }}",
+                            "deadline": "{{ exam.registration_deadline.strftime('%Y-%m-%d') if exam.registration_deadline else '' }}",
+                            "location": {{ exam.location | tojson }},
+                            "cfu": {{ exam.cfu }},
+                            "is_selected": {{ 'true' if exam.is_selected else 'false' }},
+                            "subject_class": "{{ s_class }}",
+                            "is_conflict": {{ 'true' if is_conf else 'false' }}
+                        }{% if not loop.last %},{% endif %}
+                        {% endfor %}
+                    ],
+                    "commitments": [
+                        {% for item in commitments %}
+                        {
+                            "title": {{ item.title | tojson }},
+                            "date": "{{ item.start_time.strftime('%Y-%m-%d') }}",
+                            "time": "{{ item.start_time.strftime('%H:%M') }} - {{ item.end_time.strftime('%H:%M') }}",
+                            "category": {{ item.category | tojson }}
+                        }{% if not loop.last %},{% endif %}
+                        {% endfor %}
+                    ]
+                }
+            </script>
+        </section>
+
+        <div class="main-grid">
+            <!-- COLONNA SINISTRA: Elenco appelli raggruppati per materia con frecce ◀ ▶ -->
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Calendario Appelli</h2>
+                        <p class="panel-subtitle">Sfoglia gli appelli per materia, seleziona la data e personalizza la scadenza Esse3.</p>
+                    </div>
+                    <div class="filter-group">
+                        <button type="button" class="btn-filter active" data-filter="all">Tutti</button>
+                        <button type="button" class="btn-filter" data-filter="selected">Solo Selezionati</button>
+                    </div>
+                </div>
+
+                <div class="exam-list" id="examList">
+                    {% for subject, subject_exams in exams|groupby('subject') %}
+                        {% set ns = namespace(active_idx=0, any_selected=false, any_conflict=false) %}
+                        {% for ex in subject_exams %}
+                            {% if ex.is_selected %}
+                                {% if not ns.any_selected %}
+                                    {% set ns.active_idx = loop.index0 %}
+                                {% endif %}
+                                {% set ns.any_selected = true %}
+                            {% endif %}
+                            {% if (not analysis.is_initial_overview) and (ex.id in analysis.conflicting_exam_ids) %}
+                                {% set ns.any_conflict = true %}
+                            {% endif %}
+                        {% endfor %}
+                        {% set color_class = analysis.subject_classes.get(subject, 'subject-0') %}
+
+                        <article class="exam-card subject-group-card {{ color_class }} {% if ns.any_selected %}is-selected{% endif %} {% if ns.any_conflict %}has-conflict{% endif %}"
+                                 data-subject="{{ subject }}"
+                                 data-selected="{{ 'true' if ns.any_selected else 'false' }}"
+                                 data-active-index="{{ ns.active_idx }}">
+
+                            <!-- Barra navigazione appelli della materia (◀ Appello 1 di N ▶) -->
+                            <div class="subject-carousel-bar">
+                                <span class="subject-badge-count">
+                                    📚 {{ subject_exams|length }} {{ 'appello disponibile' if subject_exams|length == 1 else 'appelli disponibili' }}
+                                </span>
+                                {% if subject_exams|length > 1 %}
+                                    <div class="carousel-nav">
+                                        <button type="button" class="btn-carousel prev-exam-btn" title="Appello precedente">◀</button>
+                                        <span class="carousel-indicator">Appello {{ ns.active_idx + 1 }} di {{ subject_exams|length }}</span>
+                                        <button type="button" class="btn-carousel next-exam-btn" title="Appello successivo">▶</button>
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <!-- Slide dei singoli appelli della materia -->
+                            {% for exam in subject_exams %}
+                                {% set pct = ((exam.studied_pages / exam.total_pages) * 100) | round | int if exam.total_pages > 0 else 0 %}
+                                {% set has_conflict = (not analysis.is_initial_overview) and (exam.id in analysis.conflicting_exam_ids) %}
+                                <div class="exam-slide {% if loop.index0 == ns.active_idx %}active{% endif %}"
+                                     data-slide-index="{{ loop.index0 }}"
+                                     data-exam-selected="{{ 'true' if exam.is_selected else 'false' }}"
+                                     data-exam-conflict="{{ 'true' if has_conflict else 'false' }}"
+                                     style="display: {% if loop.index0 == ns.active_idx %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.75rem;">
+
+                                    <div class="exam-top">
+                                        <div>
+                                            <span class="exam-date">📅 {{ exam.exam_date.strftime('%d/%m/%Y • %H:%M') }}</span>
+                                            <h3 class="exam-title">{{ exam.subject }}</h3>
+                                            <span class="exam-meta">{{ exam.cfu }} CFU • 📍 {{ exam.location }}</span>
+                                            {% if exam.registration_deadline %}
+                                                <span class="exam-deadline-badge">
+                                                    📝 Scadenza Esse3: <strong>{{ exam.registration_deadline.strftime('%d/%m/%Y') }}</strong>
+                                                </span>
+                                            {% endif %}
+                                        </div>
+                                        <form action="{{ url_for('toggle_exam', exam_id=exam.id) }}" method="POST">
+                                            <button type="submit" class="btn-toggle {% if exam.is_selected %}selected{% endif %}">
+                                                {% if exam.is_selected %}✓ Selezionato{% else %}+ Seleziona{% endif %}
+                                            </button>
+                                        </form>
+                                    </div>
+
+                                    <div class="progress-wrapper">
+                                        <div class="progress-info">
+                                            <span>Avanzamento studio</span>
+                                            <strong class="pct-label">{{ pct }}% ({{ exam.studied_pages }}/{{ exam.total_pages }} pag.)</strong>
+                                        </div>
+                                        <div class="progress-bar-bg">
+                                            <div class="progress-bar-fill" style="width: {{ pct }}%;"></div>
+                                        </div>
+                                    </div>
+
+                                    <form action="{{ url_for('update_progress', exam_id=exam.id) }}" method="POST" class="progress-form">
+                                        <label>Studiate: <input type="number" name="studied_pages" value="{{ exam.studied_pages }}" min="0" max="{{ exam.total_pages }}" class="input-pages studied-input"></label>
+                                        <label>Totali: <input type="number" name="total_pages" value="{{ exam.total_pages }}" min="1" class="input-pages total-input"></label>
+                                        <label>Scadenza Esse3: <input type="date" name="registration_deadline" value="{{ exam.registration_deadline.strftime('%Y-%m-%d') if exam.registration_deadline else '' }}" class="input-date-deadline"></label>
+                                        <button type="submit" class="btn-save-pages">Aggiorna</button>
+                                    </form>
+                                </div>
+                            {% endfor %}
+                        </article>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- COLONNA DESTRA: Impegni personali (Create + Read + Delete) -->
+            <aside class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Impegni Personali</h2>
+                        <p class="panel-subtitle">Gestisci lavoro, sport o appuntamenti.</p>
+                    </div>
+                </div>
+
+                <form action="{{ url_for('add_commitment') }}" method="POST" id="commitmentForm" class="commitment-form">
+                    <div class="form-group">
+                        <label for="title">Titolo impegno</label>
+                        <input type="text" id="title" name="title" placeholder="es. Allenamento, Turno lavoro..." required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="date">Data</label>
+                            <input type="date" id="date" name="date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="category">Categoria</label>
+                            <select id="category" name="category">
+                                <option value="Personale">Personale</option>
+                                <option value="Lavoro">Lavoro</option>
+                                <option value="Sport">Sport</option>
+                                <option value="Salute">Salute</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="start_time">Inizio</label>
+                            <input type="time" id="start_time" name="start_time" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="end_time">Fine</label>
+                            <input type="time" id="end_time" name="end_time" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary btn-full">+ Aggiungi Impegno</button>
+                </form>
+
+                <hr class="divider">
+
+                <div class="commitment-list">
+                    {% if commitments %}
+                        {% for item in commitments %}
+                            <div class="commitment-item">
+                                <div class="commitment-info">
+                                    <span class="tag-category">{{ item.category }}</span>
+                                    <h4>{{ item.title }}</h4>
+                                    <small>{{ item.start_time.strftime('%d/%m/%Y') }} • {{ item.start_time.strftime('%H:%M') }} - {{ item.end_time.strftime('%H:%M') }}</small>
+                                </div>
+                                <form action="{{ url_for('delete_commitment', commitment_id=item.id) }}" method="POST">
+                                    <button type="submit" class="btn-delete" title="Elimina impegno">🗑️</button>
+                                </form>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="empty-state">Nessun impegno personale inserito al momento.</p>
+                    {% endif %}
+                </div>
+            </aside>
+        </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/it.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
