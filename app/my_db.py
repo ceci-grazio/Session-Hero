@@ -26,7 +26,7 @@ def create_default_exams_for_user(user_id):
         crea_appello("Ingegneria del Software", 9, 2027, 2, 16, 9, 30, "DIEF - Via Vivarelli 10, Modena", 280, 95),
 
         # --- TECNOLOGIE WEB (6 CFU) ---
-        crea_appello("Tecnologie Web", 6, 2027, 1, 14, 14, 0, "DIEF - Via Vivarelli 10, Modena", 320, 120),
+        crea_appello("Tecnologie Web", 6, 2027, 1, 12, 14, 0, "DIEF - Via Vivarelli 10, Modena", 320, 120),
         crea_appello("Tecnologie Web", 6, 2027, 2, 2, 14, 0, "DIEF - Via Vivarelli 10, Modena", 320, 120),
         crea_appello("Tecnologie Web", 6, 2027, 2, 18, 14, 0, "DIEF - Via Vivarelli 10, Modena", 320, 120),
 
