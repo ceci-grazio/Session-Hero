@@ -24,12 +24,16 @@ document.addEventListener("DOMContentLoaded", () => {
 function initDashboardInteractive() {
     // Flatpickr (date in formato GG/MM/AAAA mantenendo YYYY-MM-DD per Flask)
     if (typeof flatpickr !== "undefined") {
-        flatpickr('input[type="date"]', {
-            locale: "it",
-            dateFormat: "Y-m-d",
-            altInput: true,
-            altFormat: "d/m/Y",
-            allowInput: true
+        document.querySelectorAll('input[type="date"]').forEach((el) => {
+            if (!el._flatpickr) {
+                flatpickr(el, {
+                    locale: "it",
+                    dateFormat: "Y-m-d",
+                    altInput: true,
+                    altFormat: "d/m/Y",
+                    allowInput: true
+                });
+            }
         });
     }
 
@@ -125,11 +129,13 @@ function initDashboardInteractive() {
         });
     });
 
-    // Intercetta i form delle card (Seleziona / Aggiorna) via fetch() per ZERO scatti
-    document.querySelectorAll(".exam-card form").forEach((form) => {
+    // Intercetta i form delle card (Seleziona / Aggiorna) e degli Impegni via fetch() per ZERO scatti
+    const ajaxForms = document.querySelectorAll(".exam-card form, #commitmentForm, .commitment-list form");
+    ajaxForms.forEach((form) => {
         form.onsubmit = async (e) => {
             e.preventDefault();
 
+            const isCommitmentAdd = form.id === "commitmentForm";
             const submitBtn = form.querySelector('button[type="submit"]');
             if (submitBtn) {
                 submitBtn.disabled = true;
@@ -163,7 +169,7 @@ function initDashboardInteractive() {
                     oldConflict.remove();
                 }
 
-                // 3. Aggiorna i dati JSON e la lista appelli
+                // 3. Aggiorna i dati JSON, la lista appelli e la lista impegni
                 const newJson = doc.getElementById("calendarEventsData");
                 const oldJson = document.getElementById("calendarEventsData");
                 if (newJson && oldJson) oldJson.textContent = newJson.textContent;
@@ -172,14 +178,34 @@ function initDashboardInteractive() {
                 const oldExamList = document.getElementById("examList");
                 if (newExamList && oldExamList) oldExamList.innerHTML = newExamList.innerHTML;
 
-                // 4. Se l'URL di risposta ha ?check_notify=1, forziamo il controllo notifica
+                const newCommitmentList = doc.querySelector(".commitment-list");
+                const oldCommitmentList = document.querySelector(".commitment-list");
+                if (newCommitmentList && oldCommitmentList) {
+                    oldCommitmentList.innerHTML = newCommitmentList.innerHTML;
+                }
+
+                // 4. Se abbiamo aggiunto un impegno, svuota i campi del form
+                if (isCommitmentAdd) {
+                    form.reset();
+                    const dateInput = form.querySelector('input[type="date"]');
+                    if (dateInput && dateInput._flatpickr) {
+                        dateInput._flatpickr.clear();
+                    }
+                }
+
+                // 5. Se l'URL di risposta ha ?check_notify=1, forziamo il controllo notifica
                 const shouldForceNotify = response.url.includes("check_notify=1");
 
-                // 5. Re-inizializza carosello, Flatpickr, calendario e notifiche sul nuovo DOM
+                // 6. Re-inizializza carosello, Flatpickr, calendario, notifiche e listener sul nuovo DOM
                 initDashboardInteractive(shouldForceNotify);
             } catch (err) {
                 console.error("Errore aggiornamento asincrono, ricarico:", err);
                 form.submit();
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.style.opacity = "1";
+                }
             }
         };
     });
