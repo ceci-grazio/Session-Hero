@@ -12,12 +12,12 @@ class User(db.Model, UserMixin):
     email = db.Column(db.String(120), unique=True, nullable=False) #nullable indica il campo obbligatorio, unique impedisce duplicati
     full_name = db.Column(db.String(100), nullable=False)
     
-    # Relazioni 1-a-N (uno studente ha molti esami, impegni e sessioni di studio)
+    # Relazioni 1-a-N (uno studente ha molti esami e impegni)
     exams = db.relationship('Exam', backref='student', lazy=True, cascade="all, delete-orphan")
     #db.relationship crea un collegamento logico in Python
     # cascade -> se uno studente elimina il proprio account -> si eliminano tutti i suoi dati
     commitments = db.relationship('PersonalCommitment', backref='student', lazy=True, cascade="all, delete-orphan") #sono gli impegni
-    study_sessions = db.relationship('StudySession', backref='student', lazy=True, cascade="all, delete-orphan")
+   
 
 
 # tabella esami
@@ -52,17 +52,3 @@ class PersonalCommitment(db.Model):
     start_time = db.Column(db.DateTime, nullable=False)
     end_time = db.Column(db.DateTime, nullable=False)
     category = db.Column(db.String(50), default="Personale")
-
-
-# tabella studio
-class StudySession(db.Model):
-    __tablename__ = 'study_sessions'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    exam_id = db.Column(db.Integer, db.ForeignKey('exams.id'), nullable=False)
-    
-    study_date = db.Column(db.Date, nullable=False)
-    planned_hours = db.Column(db.Float, nullable=False)
-    planned_pages = db.Column(db.Integer, default=0)
-    completed = db.Column(db.Boolean, default=False)
